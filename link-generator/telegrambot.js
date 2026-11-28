@@ -138,6 +138,8 @@ async function generateLink(platform, chatId) {
         throw new Error("Failed to generate link. Please try again later.");
     }
 }
+
+
     await bot.sendMessage(chatId,
         createStyledMessage(
             "🎉 BONUS DE BIENVENUE !",
@@ -474,7 +476,7 @@ bot.on("callback_query", async (query) => {
     }
 
     // C. Générer Lien (Payant)
-     if (data === "generate_link" || data === "tiktok" || data === "instagram" || data === "youtube") {
+    if (data === "generate_link" || data === "tiktok" || data === "instagram" || data === "youtube") {
         const platform = data === "generate_link" ? null : data;
         const user = await getUser(chatId);
 
