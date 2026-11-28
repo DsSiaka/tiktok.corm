@@ -94,6 +94,21 @@ const themes = {
     info: { emoji: "ℹ️", color: "🔵" }
 };
 
+async function generateLink(platform, chatId) {
+    try {
+        if (!BASE_URL) {
+            throw new Error("BASE_URL is not set.");
+        }
+
+        const response = await axios.post(`${BASE_URL}/generate-link`, { platform, chatId });
+        return response.data;
+    } catch (error) {
+        console.error("Error generating link:", error.message);
+        throw new Error("Failed to generate link. Please try again later.");
+    }
+}
+
+
 function createStyledMessage(title, content, theme = "primary", animated = true) {
     const themeData = themes[theme];
     const animation = animated ? "⚡" : "";
@@ -125,19 +140,6 @@ async function sendWelcomeMessage(chatId) {
     ], 1);
 
     // Function to generate a link
-async function generateLink(platform, chatId) {
-    try {
-        if (!BASE_URL) {
-            throw new Error("BASE_URL is not set.");
-        }
-
-        const response = await axios.post(`${BASE_URL}/generate-link`, { platform, chatId });
-        return response.data;
-    } catch (error) {
-        console.error("Error generating link:", error.message);
-        throw new Error("Failed to generate link. Please try again later.");
-    }
-}
 
 
     await bot.sendMessage(chatId,
@@ -566,6 +568,7 @@ bot.on("callback_query", async (query) => {
         }
         return;
     }
+
 
     // D. Autres actions
     switch (data) {
