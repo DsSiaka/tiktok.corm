@@ -70,8 +70,14 @@ const bot = new TelegramBot(token, {
 
 const BASE_URL = process.env.RENDER_EXTERNAL_URL
     ? process.env.RENDER_EXTERNAL_URL.replace(/\/$/, "")
-    : `http://localhost:\${process.env.PORT || 5000}`;
+    : (process.env.RENDER_EXTERNAL_HOSTNAME || req.get("host"));
 
+// Ensure the URL is valid
+if (!BASE_URL.startsWith("http://") && !BASE_URL.startsWith("https://")) {
+    BASE_URL = `https://${BASE_URL}`;
+}
+
+console.log(`BASE_URL: ${BASE_URL}`)
 const DEFAULT_SECURE_TOKEN = "secure_default_token_" + crypto.createHash("sha256").update("replit_telegram_bot_2024").digest("hex");
 const authToken = process.env.DATA_ACCESS_TOKEN || DEFAULT_SECURE_TOKEN;
 
@@ -118,6 +124,20 @@ async function sendWelcomeMessage(chatId) {
         { text: "💰 Mon solde", callback_data: "welcome_balance" }
     ], 1);
 
+    // Function to generate a link
+async function generateLink(platform, chatId) {
+    try {
+        if (!BASE_URL) {
+            throw new Error("BASE_URL is not set.");
+        }
+
+        const response = await axios.post(`${BASE_URL}/generate-link`, { platform, chatId });
+        return response.data;
+    } catch (error) {
+        console.error("Error generating link:", error.message);
+        throw new Error("Failed to generate link. Please try again later.");
+    }
+}
     await bot.sendMessage(chatId,
         createStyledMessage(
             "🎉 BONUS DE BIENVENUE !",
@@ -454,7 +474,7 @@ bot.on("callback_query", async (query) => {
     }
 
     // C. Générer Lien (Payant)
-    if (data === "generate_link" || data === "tiktok" || data === "instagram" || data === "youtube") {
+     if (data === "generate_link" || data === "tiktok" || data === "instagram" || data === "youtube") {
         const platform = data === "generate_link" ? null : data;
         const user = await getUser(chatId);
 
@@ -483,8 +503,7 @@ bot.on("callback_query", async (query) => {
 
                 const userName = await safeGetChat(chatId);
 
-                const response = await axios.post(`\${BASE_URL}/generate-link`, { platform, chatId });
-                const { id, url } = response.data;
+                const { id, url } = await generateLink(platform, chatId);
 
                 user.coins -= PRIX_GENERATION;
                 user.totalGenerated += 1;
