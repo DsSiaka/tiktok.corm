@@ -1,6 +1,6 @@
 const { spawn } = require("child_process");
 
-console.log("🚀 Démarrage du service de redirection pour déploiement externe...");
+console.log("🚀 Démarrage du système pour déploiement externe...");
 
 function startProcess(name, command, args) {
     const proc = spawn(command, args, { stdio: "inherit", shell: true });
