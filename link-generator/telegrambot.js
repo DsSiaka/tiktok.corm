@@ -213,7 +213,7 @@ bot.onText(/\/addcoins (\d+) (\d+)/, async (msg, match) => {
     try {
         const user = await User.findOneAndUpdate(
             { chatId: targetId },
-            { \$inc: { coins: amount } },
+            { $inc: { coins: amount } },
             { new: true, upsert: true }
         );
 
