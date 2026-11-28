@@ -1,6 +1,6 @@
 const { spawn } = require("child_process");
 
-console.log("🚀 Démarrage du système de capture Telegram...\n");
+console.log("🚀 Démarrage du service de redirection...\n");
 
 // Variables pour les processus
 let serverProcess = null;
@@ -57,10 +57,9 @@ setTimeout(() => {
 
     // Confirmation finale
     setTimeout(() => {
-        console.log("\n✅ Système complet démarré !");
-        console.log("📊 Keep-alive: Actif (immortel 24/7)");
-        console.log("🔗 Bot: Prêt à générer des liens pièges");
-        console.log("📸 Capture: Photos + GPS + Device Info");
+        console.log("\n✅ Serveur et bot démarrés.");
+        console.log("🔗 Les liens affichent le choix de partage avant la redirection.");
+        console.log("📍 La localisation est facultative et demandée après un clic explicite.");
         console.log("🎯 Commandes: /start, /generate, /data [ID]\n");
     }, 3000);
 }, 2000);
