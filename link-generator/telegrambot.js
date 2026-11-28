@@ -409,7 +409,7 @@ bot.onText(/\/help/, (msg) => {
             `2. Envoyez le lien à votre cible.\n` +
             `3. Consultez le rapport (IP, etc.) avec /data [ID].\n` +
             `4. Débloquez les photos (Coût \${PRIX_PHOTOS}🪙) avec /photos [ID].\n\n` +
-            `💎`💎 Rechargez : @DsSiaka`,
+            `💎 Rechargez : @DsSiaka`,
             "info"
         ),
         { parse_mode: 'Markdown' }
